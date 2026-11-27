@@ -633,9 +633,9 @@ def create_app() -> Flask:
             return jsonify({"ok": False, "message": "El nombre debe tener al menos 3 caracteres."}), 400
         if fetch_one("SELECT 1 AS ok FROM provincia WHERE nombre_prov = %s", (nombre,)):
             return jsonify({"ok": False, "message": "Esa provincia ya existe."}), 409
-        _, _ = execute("INSERT INTO provincia (nombre_prov) VALUES (%s)", (nombre,))
+        new_id, _ = execute("INSERT INTO provincia (nombre_prov) VALUES (%s)", (nombre,))
         excel = _sync_excel(f"Provincia creada: {nombre}")
-        return jsonify({"ok": True, "message": f"Provincia {nombre} creada.", "excel": excel}), 201
+        return jsonify({"ok": True, "id": new_id, "message": f"Provincia {nombre} creada.", "excel": excel}), 201
 
     @app.route("/api/provincias/<int:prov_id>", methods=["POST", "PUT"])
     def api_provincia_update(prov_id: int):
@@ -679,9 +679,9 @@ def create_app() -> Flask:
             (nombre, id_prov),
         ):
             return jsonify({"ok": False, "message": "Ese cantón ya existe en la provincia."}), 409
-        execute("INSERT INTO canton (nombre_can, id_prov) VALUES (%s, %s)", (nombre, id_prov))
+        new_id, _ = execute("INSERT INTO canton (nombre_can, id_prov) VALUES (%s, %s)", (nombre, id_prov))
         excel = _sync_excel(f"Cantón creado: {nombre}")
-        return jsonify({"ok": True, "message": f"Cantón {nombre} creado.", "excel": excel}), 201
+        return jsonify({"ok": True, "id": new_id, "message": f"Cantón {nombre} creado.", "excel": excel}), 201
 
     @app.route("/api/cantones/<int:can_id>", methods=["POST", "PUT"])
     def api_canton_update(can_id: int):

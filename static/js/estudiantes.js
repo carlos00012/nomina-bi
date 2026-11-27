@@ -7,6 +7,16 @@
 
   const $ = (sel, root = document) => root.querySelector(sel);
 
+  function fmtFecha(valor, conHora = false) {
+    if (!valor) return "—";
+    const texto = String(valor).replace("T", " ");
+    const [fecha, hora] = texto.split(" ");
+    const partes = fecha.split("-");
+    if (partes.length !== 3) return texto;
+    const base = partes[2] + "/" + partes[1] + "/" + partes[0];
+    return conHora && hora ? base + " " + hora.slice(0, 5) : base;
+  }
+
   function cantonOptions(provinciaId, selected) {
     const list = LOCS.cantones.filter((c) => !provinciaId || String(c.id_prov) === String(provinciaId));
     return ['<option value="">Selecciona un cantón…</option>']
@@ -157,7 +167,7 @@
       const e = result.estudiante;
       const modal = openModal(
         '<div class="modal-head"><div><h3>Ficha del estudiante</h3>' +
-        '<p>Registro #' + e.id_est + " · alta " + (e.fecha_creacion_est || "—") + "</p></div>" +
+        '<p>Registro #' + e.id_est + " · alta " + fmtFecha(e.fecha_creacion_est, true) + "</p></div>" +
         '<button class="icon-btn modal-close" data-close aria-label="Cerrar">✕</button></div>' +
         '<div class="modal-body">' +
         '<div class="detail-hero"><span class="avatar av-2">' +
@@ -168,12 +178,12 @@
         escapeHtml(e.estado_est) + "</span></div>" +
         '<div class="detail-grid">' +
         '<div class="detail-item"><span>Edad</span><strong>' + (e.edad ?? "—") + " años</strong></div>" +
-        '<div class="detail-item"><span>Fecha de nacimiento</span><strong>' + (e.fecha_nacimiento_est || "—") + "</strong></div>" +
+        '<div class="detail-item"><span>Fecha de nacimiento</span><strong>' + fmtFecha(e.fecha_nacimiento_est) + "</strong></div>" +
         '<div class="detail-item"><span>Provincia</span><strong>' + escapeHtml(e.nombre_prov || "—") + "</strong></div>" +
         '<div class="detail-item"><span>Cantón</span><strong>' + escapeHtml(e.nombre_can || "—") + "</strong></div>" +
         '<div class="detail-item" style="grid-column:1/-1"><span>Dirección</span><strong>' +
         escapeHtml(e.direccion_est || "—") + "</strong></div>" +
-        '<div class="detail-item"><span>Última actualización</span><strong>' + (e.fecha_actualizacion_est || "Sin cambios") + "</strong></div>" +
+        '<div class="detail-item"><span>Última actualización</span><strong>' + fmtFecha(e.fecha_actualizacion_est, true) + "</strong></div>" +
         "</div></div>" +
         '<div class="modal-foot"><button class="btn btn-ghost" data-close>Cerrar</button>' +
         '<button class="btn btn-primary" data-edit>Editar ficha</button></div>'
