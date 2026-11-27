@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Panel de control{% endblock %}
+{% block crumb %}Panel de control{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Analítica · {{ mes_actual|title }} {{ hoy.year }}</span>
+    <h1>Panel de control</h1>
+    <p class="page-sub">Una lectura rápida de la nómina estudiantil: territorio, edades y calidad del dato.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('reportes') }}">{{ icon('report', 16) }} Ver reportes</a>
+    <a class="btn btn-primary" href="{{ url_for('estudiantes', nuevo=1) }}">{{ icon('plus', 16) }} Nuevo estudiante</a>
+  </div>
+</section>
+
+<section class="hero">
+  <div class="hero-content">
+    <span class="eyebrow">Panorama general</span>
+    <h1>La nómina en una mirada</h1>
+    <p>
+      {{ kpis.total }} estudiantes distribuidos en {{ kpis.provincias }} provincias y
+      {{ kpis.cantones }} cantones. La edad promedio es de {{ kpis.edad_promedio }} años
+      y el {{ cobertura }}% tiene su ubicación completa.
+    </p>
+    <div class="hero-stats">
+      <div><strong>{{ kpis.activos }}</strong><span>Activos</span></div>
+      <div><strong>{{ kpis.edad_min }}–{{ kpis.edad_max }}</strong><span>Rango de edad</span></div>
+      <div><strong>{{ kpis.sin_canton }}</strong><span>Sin cantón</span></div>
+      <div><strong>{{ por_canton|length }}</strong><span>Cantones con datos</span></div>
+    </div>
+  </div>
+  <div class="ring-wrap">
+    <div class="ring" style="--p: {{ cobertura }}"></div>
+    <div class="ring-center">
+      <strong>{{ cobertura }}%</strong>
+      <span>Cobertura</span>
+    </div>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <article class="kpi kpi-indigo">
+    <span class="kpi-icon">{{ icon('users', 20) }}</span>
+    <div class="kpi-body">
+      <span class="kpi-label">Estudiantes</span>
+      <strong class="kpi-value">{{ kpis.total|miles }}</strong>
+      <span class="kpi-foot">{{ kpis.activos }} activos en la nómina</span>
+    </div>
+  </article>
+  <article class="kpi kpi-teal">
+    <span class="kpi-icon">{{ icon('calendar', 20) }}</span>
+    <div class="kpi-body">
+      <span class="kpi-label">Edad promedio</span>
+      <strong class="kpi-value">{{ kpis.edad_promedio }}<small style="font-size:.6em"> años</small></strong>
+      <span class="kpi-foot">Entre {{ kpis.edad_min }} y {{ kpis.edad_max }} años</span>
+    </div>
+  </article>
+  <article class="kpi kpi-amber">
+    <span class="kpi-icon">{{ icon('map', 20) }}</span>
+    <div class="kpi-body">
+      <span class="kpi-label">Territorio</span>
+      <strong class="kpi-value">{{ kpis.provincias }} · {{ kpis.cantones }}</strong>
+      <span class="kpi-foot">Provincias · cantones registrados</span>
+    </div>
+  </article>
+  <article class="kpi kpi-rose">
+    <span class="kpi-icon">{{ icon('shield', 20) }}</span>
+    <div class="kpi-body">
+      <span class="kpi-label">Cobertura</span>
+      <strong class="kpi-value">{{ cobertura }}%</strong>
+      <span class="kpi-foot">{{ kpis.sin_canton }} registro(s) sin cantón</span>
+    </div>
+  </article>
+</section>
+
+<section class="bento">
+  <article class="card span-7">
+    <div class="card-head">
+      <div>
+        <h2>Nacimientos por mes</h2>
+        <p>Estacionalidad de la fecha de nacimiento de los estudiantes.</p>
+      </div>
+      <span class="badge badge-neutral">{{ kpis.total }} registros</span>
+    </div>
+    <div class="card-body">
+      <div class="chart-box"><canvas id="chartMeses"></canvas></div>
+    </div>
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <div>
+        <h2>Participación por provincia</h2>
+        <p>Peso relativo de cada provincia en la nómina.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-box" style="height:200px"><canvas id="chartProvincias"></canvas></div>
+      <div class="legend-list">
+        {% for p in por_provincia[:4] %}
+        <div class="legend-row">
+          <span class="legend-dot" style="background: {{ ['#4338ca','#0d9488','#f59e0b','#e11d48','#0284c7','#7c3aed'][loop.index0 % 6] }}"></span>
+          <span class="legend-name">{{ p.nombre_prov|title }}</span>
+          <span class="legend-val">{{ p.total }}</span>
+          <span class="legend-pct">{{ ((p.total / (kpis.total or 1)) * 100)|round(0)|int }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <div>
+        <h2>Rangos de edad</h2>
+        <p>Distribución de la nómina por grupo etario.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="chart-box"><canvas id="chartRangos"></canvas></div>
+    </div>
+  </article>
+
+  <article class="card span-7">
+    <div class="card-head">
+      <div>
+        <h2>Cantones con más estudiantes</h2>
+        <p>Los ocho cantones de mayor concentración.</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('reportes') }}">Detalle {{ icon('arrow-right', 14) }}</a>
+    </div>
+    <div class="card-body">
+      <div class="chart-box"><canvas id="chartCantones"></canvas></div>
+    </div>
+  </article>
+
+  <article class="card span-8">
+    <div class="card-head">
+      <div>
+        <h2>Últimos registros</h2>
+        <p>Altas más recientes en la nómina estudiantil.</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('estudiantes') }}">Ver todos {{ icon('arrow-right', 14) }}</a>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Estudiante</th>
+              <th>Ubicación</th>
+              <th class="center">Edad</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in recientes %}
+            <tr>
+              <td>
+                <div class="cell-person">
+                  <span class="avatar av-{{ loop.index0 % 6 + 1 }}">{{ e|iniciales }}</span>
+                  <div>
+                    <strong>{{ e.nombre_est|title }} {{ e.apellido_est|title }}</strong>
+                    <span class="mono">{{ e.cedula_est }}</span>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <div class="cell-loc">
+                  <strong>{{ (e.nombre_can or 'Sin cantón')|title }}</strong>
+                  <span>{{ (e.nombre_prov or '—')|title }}</span>
+                </div>
+              </td>
+              <td class="center">{{ e.edad if e.edad is not none else '—' }}</td>
+              <td><span class="badge badge-{{ (e.estado_est or 'neutral')|lower }}">{{ e.estado_est|title }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4"><div class="empty"><p>Sin registros todavía.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </article>
+
+  <article class="card span-4">
+    <div class="card-head">
+      <div>
+        <h2>Lectura del analista</h2>
+        <p>Hallazgos automáticos sobre los datos.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="insights">
+        {% for item in insights %}
+        <div class="insight">
+          <span class="insight-icon">{{ icon('sparkle', 16) }}</span>
+          <div>
+            <strong>{{ item.titulo }}</strong>
+            <p>{{ item.texto }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if mayor and menor %}
+      <div class="detail-grid mt-16">
+        <div class="detail-item">
+          <span>Mayor</span>
+          <strong>{{ mayor.nombre_est|title }} {{ mayor.apellido_est|title }}</strong>
+          <small class="faint">{{ mayor.fecha_nacimiento_est|fecha }}</small>
+        </div>
+        <div class="detail-item">
+          <span>Menor</span>
+          <strong>{{ menor.nombre_est|title }} {{ menor.apellido_est|title }}</strong>
+          <small class="faint">{{ menor.fecha_nacimiento_est|fecha }}</small>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.__BI__ = {{ charts|tojson }};
+</script>
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

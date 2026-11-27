@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Error {{ codigo }}{% endblock %}
+{% block crumb %}Error {{ codigo }}{% endblock %}
+
+{% block content %}
+<div class="error-page">
+  <div>
+    <div class="error-code">{{ codigo }}</div>
+    <h1 class="mt-12">{{ mensaje }}</h1>
+    <p class="page-sub" style="margin:8px auto 0">
+      Vuelve al panel de control o revisa la conexión con MySQL.
+    </p>
+    <div class="flex gap-8 mt-16" style="justify-content:center">
+      <a class="btn btn-primary" href="{{ url_for('dashboard') }}">{{ icon('dashboard', 16) }} Ir al panel</a>
+      <a class="btn btn-ghost" href="{{ url_for('sincronizacion') }}">{{ icon('sync', 16) }} Sincronización</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

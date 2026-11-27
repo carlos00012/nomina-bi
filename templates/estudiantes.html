@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Estudiantes{% endblock %}
+{% block crumb %}Estudiantes{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Operación</span>
+    <h1>Estudiantes</h1>
+    <p class="page-sub">Gestiona la nómina. Cada cambio se replica en MySQL y en el Excel espejo.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('descargar_csv', tipo='estudiantes') }}">{{ icon('download', 16) }} CSV</a>
+    <button class="btn btn-primary" id="btnNuevo">{{ icon('plus', 16) }} Nuevo estudiante</button>
+  </div>
+</section>
+
+<div class="stat-chips">
+  <span class="chip"><span class="dot"></span> <strong>{{ stats.total or 0 }}</strong> en el filtro</span>
+  <span class="chip"><span class="dot" style="background:var(--teal)"></span> <strong>{{ stats.activos or 0 }}</strong> activos</span>
+  <span class="chip"><span class="dot" style="background:var(--amber)"></span> Edad promedio <strong>{{ stats.edad_prom or '—' }}</strong></span>
+  <span class="chip"><span class="dot" style="background:var(--rose)"></span> {{ nav_counts.provincias }} provincias · {{ nav_counts.cantones }} cantones</span>
+</div>
+
+<form class="toolbar" method="get" id="filterForm">
+  <div class="search-field">
+    {{ icon('search', 16) }}
+    <input class="input" type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar por nombre, apellido, cédula o cantón…" aria-label="Buscar">
+  </div>
+  <select class="select" name="provincia" id="filterProvincia" aria-label="Provincia">
+    <option value="">Todas las provincias</option>
+    {% for p in provincias %}
+    <option value="{{ p.id_prov }}" {{ 'selected' if filtros.provincia == p.id_prov }}>{{ p.nombre_prov|title }}</option>
+    {% endfor %}
+  </select>
+  <select class="select" name="canton" id="filterCanton" aria-label="Cantón">
+    <option value="">Todos los cantones</option>
+    {% for c in cantones %}
+    <option value="{{ c.id_can }}" data-prov="{{ c.id_prov }}" {{ 'selected' if filtros.canton == c.id_can }}>{{ c.nombre_can|title }}</option>
+    {% endfor %}
+  </select>
+  <select class="select" name="estado" aria-label="Estado">
+    <option value="">Todos los estados</option>
+    {% for e in estados %}
+    <option value="{{ e }}" {{ 'selected' if filtros.estado == e }}>{{ e|title }}</option>
+    {% endfor %}
+  </select>
+  <select class="select" name="orden" aria-label="Orden">
+    <option value="reciente" {{ 'selected' if filtros.orden == 'reciente' }}>Más recientes</option>
+    <option value="apellido" {{ 'selected' if filtros.orden == 'apellido' }}>Apellido (A–Z)</option>
+    <option value="edad" {{ 'selected' if filtros.orden == 'edad' }}>Menor edad</option>
+    <option value="edad_desc" {{ 'selected' if filtros.orden == 'edad_desc' }}>Mayor edad</option>
+    <option value="canton" {{ 'selected' if filtros.orden == 'canton' }}>Cantón</option>
+  </select>
+  <button class="btn btn-soft" type="submit">{{ icon('filter', 15) }} Filtrar</button>
+  {% if filtros.q or filtros.provincia or filtros.canton or filtros.estado %}
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('estudiantes') }}">Limpiar</a>
+  {% endif %}
+</form>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Estudiante</th>
+          <th>Ubicación</th>
+          <th>Nacimiento</th>
+          <th class="center">Edad</th>
+          <th>Estado</th>
+          <th class="num">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in filas %}
+        <tr data-id="{{ e.id_est }}">
+          <td>
+            <div class="cell-person">
+              <span class="avatar av-{{ loop.index0 % 6 + 1 }}">{{ e|iniciales }}</span>
+              <div>
+                <strong>{{ e.nombre_est|title }} {{ e.apellido_est|title }}</strong>
+                <span class="mono">{{ e.cedula_est }}</span>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="cell-loc">
+              <strong>{{ (e.nombre_can or 'Sin cantón')|title }}</strong>
+              <span>{{ (e.nombre_prov or '—')|title }}</span>
+            </div>
+          </td>
+          <td class="nowrap">{{ e.fecha_nacimiento_est|fecha }}</td>
+          <td class="center">{{ e.edad if e.edad is not none else '—' }}</td>
+          <td><span class="badge badge-{{ (e.estado_est or 'neutral')|lower }}">{{ e.estado_est|title }}</span></td>
+          <td>
+            <div class="row-actions">
+              <button class="icon-btn icon-btn-sm" data-action="ver" data-id="{{ e.id_est }}" title="Ver detalle" aria-label="Ver detalle">{{ icon('eye', 15) }}</button>
+              <button class="icon-btn icon-btn-sm" data-action="editar" data-id="{{ e.id_est }}" title="Editar" aria-label="Editar">{{ icon('edit', 15) }}</button>
+              <button class="icon-btn icon-btn-sm is-danger" data-action="eliminar" data-id="{{ e.id_est }}" title="Eliminar" aria-label="Eliminar">{{ icon('trash', 15) }}</button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6">
+            <div class="empty">
+              <span class="empty-icon">{{ icon('users', 24) }}</span>
+              <h3>No hay estudiantes con esos filtros</h3>
+              <p>Prueba limpiando la búsqueda o registra un nuevo estudiante.</p>
+              <button class="btn btn-primary btn-sm mt-12" data-action="nuevo">{{ icon('plus', 15) }} Registrar estudiante</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.total %}
+  <div class="pager">
+    <span class="pager-info">Mostrando {{ pagination.start }}–{{ pagination.end }} de {{ pagination.total }} registros</span>
+    <div class="pager-links">
+      <a class="pager-link {{ 'is-disabled' if not pagination.prev }}" href="{{ pagination.prev or '#' }}" aria-label="Anterior">{{ icon('chevron-left', 15) }}</a>
+      {% for item in pagination.links %}
+      <a class="pager-link {{ 'is-current' if item.n == pagination.page }}" href="{{ item.url }}">{{ item.n }}</a>
+      {% endfor %}
+      <a class="pager-link {{ 'is-disabled' if not pagination.next }}" href="{{ pagination.next or '#' }}" aria-label="Siguiente">{{ icon('chevron-right', 15) }}</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.__LOCS__ = {
+    provincias: {{ provincias|tojson }},
+    cantones: {{ cantones|tojson }},
+    estados: {{ estados|tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='js/estudiantes.js') }}"></script>
+{% endblock %}

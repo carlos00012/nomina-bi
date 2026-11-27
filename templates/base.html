@@ -1,0 +1,99 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Panel{% endblock %} · {{ app_name }}</title>
+  <meta name="description" content="{{ app_tagline }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234338ca'/%3E%3Cpath d='M9 22V10l14 12V10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("nomina-theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}">
+      <span class="brand-mark">{{ icon('dashboard', 22) }}</span>
+      <span class="brand-text"><strong>Nómina BI</strong><span>Inteligencia de datos</span></span>
+    </a>
+
+    <nav class="nav">
+      <span class="nav-label">Analítica</span>
+      <a class="nav-item {{ 'is-active' if active_page == 'dashboard' }}" href="{{ url_for('dashboard') }}">
+        {{ icon('dashboard') }} Panel de control
+      </a>
+      <a class="nav-item {{ 'is-active' if active_page == 'reportes' }}" href="{{ url_for('reportes') }}">
+        {{ icon('report') }} Reportes
+      </a>
+
+      <span class="nav-label">Operación</span>
+      <a class="nav-item {{ 'is-active' if active_page == 'estudiantes' }}" href="{{ url_for('estudiantes') }}">
+        {{ icon('users') }} Estudiantes
+        <span class="nav-count">{{ nav_counts.estudiantes|miles }}</span>
+      </a>
+      <a class="nav-item {{ 'is-active' if active_page == 'ubicaciones' }}" href="{{ url_for('ubicaciones') }}">
+        {{ icon('map') }} Ubicaciones
+      </a>
+
+      <span class="nav-label">Datos</span>
+      <a class="nav-item {{ 'is-active' if active_page == 'sincronizacion' }}" href="{{ url_for('sincronizacion') }}">
+        {{ icon('sync') }} Sincronización
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="sync-pill" id="syncPill">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="syncText">Verificando conexión…</span>
+      </div>
+      <small>MySQL · Excel espejo · ODBC</small>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menuBtn" aria-label="Abrir menú">{{ icon('menu') }}</button>
+      <div class="crumb">
+        <span class="crumb-root">Nómina BI</span>
+        <span>/</span>
+        <strong>{% block crumb %}Panel{% endblock %}</strong>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('descargar_excel') }}">
+          {{ icon('sheet', 16) }} <span class="nowrap">Excel espejo</span>
+        </a>
+        <button class="icon-btn" id="themeToggle" aria-label="Cambiar tema" title="Cambiar tema">
+          <span class="theme-sun">{{ icon('sun') }}</span>
+          <span class="theme-moon hidden">{{ icon('moon') }}</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+      <span>{{ app_name }}</span>
+      <span>Base de datos <span class="mono">nomina_octavo</span></span>
+      <span>Excel y MySQL sincronizados</span>
+      <span class="faint">© {{ hoy.year }}</span>
+    </footer>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+<div id="modalRoot"></div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

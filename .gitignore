@@ -1,0 +1,19 @@
+# Entorno
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Datos generados (se regeneran desde MySQL)
+data/*.xlsx
+data/*.xls
+data/backups/
+!data/.gitkeep
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

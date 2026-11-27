@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Sincronización{% endblock %}
+{% block crumb %}Sincronización{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Datos</span>
+    <h1>Sincronización</h1>
+    <p class="page-sub">MySQL es la fuente de verdad. El Excel espejo se regenera con cada cambio y también puedes importar ediciones.</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-ghost" id="btnExport">{{ icon('refresh', 16) }} Exportar ahora</button>
+    <a class="btn btn-primary" href="{{ url_for('descargar_excel') }}">{{ icon('download', 16) }} Descargar Excel</a>
+  </div>
+</section>
+
+<section class="status-grid">
+  <article class="card status-card">
+    <span class="status-icon {{ 'ok' if db.ok else 'warn' }}">{{ icon('database', 20) }}</span>
+    <div class="status-meta">
+      <span>MySQL</span>
+      <strong>{{ ('MySQL ' ~ db.version) if db.ok else 'Sin conexión' }}</strong>
+      <small>{{ db.database_name or 'nomina_octavo' }} · {{ db.estudiantes or 0 }} estudiantes · {{ db.cantones or 0 }} cantones</small>
+    </div>
+  </article>
+
+  <article class="card status-card">
+    <span class="status-icon {{ 'ok' if excel.exists else 'warn' }}">{{ icon('sheet', 20) }}</span>
+    <div class="status-meta">
+      <span>Excel espejo</span>
+      <strong>{{ excel.path.split('\\')[-1] if excel.path else 'Sin archivo' }}</strong>
+      <small>
+        {% if excel.exists %}
+          {{ excel.size|tamano }} · actualizado {{ excel.modified|fecha_hora }}
+        {% else %}
+          Aún no se ha generado. Usa «Exportar ahora».
+        {% endif %}
+      </small>
+    </div>
+  </article>
+
+  <article class="card status-card">
+    <span class="status-icon {{ 'ok' if odbc.exists else 'info' }}">{{ icon('link', 20) }}</span>
+    <div class="status-meta">
+      <span>Conexión ODBC</span>
+      <strong>{{ odbc.dsn if odbc.exists else 'DSN no detectado' }}</strong>
+      <small>
+        {% if odbc.exists %}
+          {{ odbc.driver }} · {{ odbc.database or 'nomina_octavo' }} ({{ odbc.scope }})
+        {% else %}
+          Crea el DSN para consultar MySQL en vivo desde Excel.
+        {% endif %}
+      </small>
+    </div>
+  </article>
+</section>
+
+<section class="bento">
+  <article class="card span-7">
+    <div class="card-head">
+      <div>
+        <h2>Flujo MySQL ↔ Excel</h2>
+        <p>Un solo dato, dos destinos siempre alineados.</p>
+      </div>
+      <span class="badge badge-activo">Automático</span>
+    </div>
+    <div class="card-body">
+      <div class="flow">
+        <div class="flow-node">
+          <span class="flow-ico">{{ icon('database', 18) }}</span>
+          <strong>MySQL</strong>
+          <span>nomina_octavo</span>
+        </div>
+        <div class="flow-arrow">{{ icon('arrow-right', 18) }}</div>
+        <div class="flow-node">
+          <span class="flow-ico">{{ icon('sync', 18) }}</span>
+          <strong>Nómina BI</strong>
+          <span>validación + bitácora</span>
+        </div>
+        <div class="flow-arrow">{{ icon('arrow-right', 18) }}</div>
+        <div class="flow-node">
+          <span class="flow-ico">{{ icon('sheet', 18) }}</span>
+          <strong>Excel espejo</strong>
+          <span>estudiante · canton · provincia</span>
+        </div>
+      </div>
+
+      <div class="flex gap-8 mt-16" style="flex-wrap:wrap">
+        <button class="btn btn-primary" id="btnExport2">{{ icon('refresh', 16) }} Exportar a Excel</button>
+        <a class="btn btn-ghost" href="{{ url_for('descargar_excel') }}">{{ icon('download', 16) }} Descargar .xlsx</a>
+        <span class="chip" style="margin-left:auto">{{ icon('clock', 14) }} Última: {{ excel.modified|fecha_hora if excel.exists else '—' }}</span>
+      </div>
+
+      <p class="small muted mt-12">
+        Al guardar, editar o eliminar un estudiante, el sistema actualiza MySQL y reescribe el libro completo.
+        El Excel conserva las hojas nativas <span class="mono">estudiante</span>, <span class="mono">canton</span> y
+        <span class="mono">provincia</span>, más un <span class="mono">Dashboard</span> con gráficos.
+      </p>
+    </div>
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <div>
+        <h2>Importar desde Excel</h2>
+        <p>Sube el archivo editado y aplica los cambios a MySQL.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".xlsx,.xlsm">
+        <span class="dropzone-icon">{{ icon('upload', 22) }}</span>
+        <strong>Arrastra tu archivo .xlsx</strong>
+        <p>o haz clic para seleccionarlo</p>
+      </label>
+      <div id="importResult"></div>
+      <p class="small faint mt-12">
+        Se actualiza por <b>ID</b> o por <b>cédula</b>. Antes de importar se guarda una copia de seguridad del Excel actual.
+      </p>
+    </div>
+  </article>
+
+  <article class="card span-12">
+    <div class="card-head">
+      <div>
+        <h2>Conexión ODBC para Excel</h2>
+        <p>Consulta MySQL en vivo desde Excel con el DSN <span class="mono">{{ odbc.dsn }}</span>.</p>
+      </div>
+      <span class="badge {{ 'badge-activo' if odbc.exists else 'badge-inactivo' }}">
+        {{ 'DSN detectado' if odbc.exists else 'Configurar' }}
+      </span>
+    </div>
+    <div class="card-body">
+      <div class="bento" style="gap:22px">
+        <div class="span-5">
+          <div class="steps">
+            <div class="step"><span>Abre Excel y ve a <b>Datos › Obtener datos › Desde otras fuentes › Desde ODBC</b>.</span></div>
+            <div class="step"><span>Selecciona el DSN <b class="mono">{{ odbc.dsn }}</b> y confirma el usuario de MySQL.</span></div>
+            <div class="step"><span>Elige la base <b class="mono">{{ db.database_name or 'nomina_octavo' }}</b> y la tabla <b class="mono">estudiante</b>.</span></div>
+            <div class="step"><span>Para refrescar: <b>Datos › Actualizar todo</b>. La consulta queda vinculada a MySQL.</span></div>
+          </div>
+          {% if odbc.exists %}
+          <div class="detail-grid mt-16">
+            <div class="detail-item"><span>Driver</span><strong>{{ odbc.driver }}</strong></div>
+            <div class="detail-item"><span>Servidor</span><strong>{{ odbc.server or '127.0.0.1' }}</strong></div>
+          </div>
+          {% else %}
+          <div class="import-result is-error mt-16">
+            No se detectó el DSN. Ejecuta <span class="mono">scripts\crear_dsn.ps1</span> como administrador o créalo
+            desde <b>Orígenes de datos ODBC</b> con el driver MySQL ODBC 8/9.
+          </div>
+          {% endif %}
+        </div>
+        <div class="span-7">
+          <div class="code-block">
+            <pre><code id="pqCode">{{ power_query }}</code></pre>
+            <button class="code-copy" id="copyPq">{{ icon('copy', 13) }} Copiar</button>
+          </div>
+          <p class="small muted mt-12">
+            Pega este código en <b>Datos › Obtener datos › Consulta en blanco › Editor avanzado</b>.
+            Repite cambiando la tabla por <span class="mono">canton</span> o <span class="mono">provincia</span>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="card span-7">
+    <div class="card-head">
+      <div>
+        <h2>Historial de sincronización</h2>
+        <p>Últimas 15 operaciones entre el sistema y el Excel.</p>
+      </div>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap" style="max-height:360px">
+        <table class="data-table">
+          <thead>
+            <tr><th>Fecha</th><th>Origen</th><th class="center">Altas</th><th class="center">Cambios</th><th class="center">Errores</th><th>Detalle</th></tr>
+          </thead>
+          <tbody>
+            {% for h in historial %}
+            <tr>
+              <td class="nowrap small">{{ h.fecha|fecha_hora }}</td>
+              <td><span class="badge {{ 'badge-egresado' if h.origen == 'WEB' else 'badge-activo' }}">{{ h.origen }}</span></td>
+              <td class="center">{{ h.insertados }}</td>
+              <td class="center">{{ h.actualizados }}</td>
+              <td class="center">{{ h.errores }}</td>
+              <td class="small muted">{{ h.mensaje or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6"><div class="empty"><p>Sin sincronizaciones registradas.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </article>
+
+  <article class="card span-5">
+    <div class="card-head">
+      <div>
+        <h2>Bitácora de cambios</h2>
+        <p>Trazabilidad de las últimas 60 operaciones.</p>
+      </div>
+    </div>
+    <div class="card-body tight">
+      <div class="table-wrap" style="max-height:360px">
+        <table class="data-table">
+          <thead>
+            <tr><th>Fecha</th><th>Acción</th><th>Detalle</th></tr>
+          </thead>
+          <tbody>
+            {% for b in bitacora %}
+            <tr>
+              <td class="nowrap small">{{ b.fecha|fecha_hora }}</td>
+              <td>
+                <span class="badge {{ 'badge-activo' if b.accion == 'CREAR' else ('badge-retirado' if b.accion == 'ELIMINAR' else 'badge-egresado') }}">
+                  {{ b.accion|title }}
+                </span>
+                <span class="faint small">{{ b.origen }}</span>
+              </td>
+              <td class="small">{{ b.detalle or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3"><div class="empty"><p>Sin movimientos.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/sincronizacion.js') }}"></script>
+{% endblock %}

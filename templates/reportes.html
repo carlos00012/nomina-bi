@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Reportes{% endblock %}
+{% block crumb %}Reportes{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Analítica</span>
+    <h1>Reportes</h1>
+    <p class="page-sub">Cortes territoriales, etarios y de estado para sustentar decisiones sobre la nómina.</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-ghost" onclick="window.print()">{{ icon('print', 16) }} Imprimir</button>
+    <a class="btn btn-ghost" href="{{ url_for('descargar_csv', tipo='estudiantes') }}">{{ icon('download', 16) }} Estudiantes</a>
+    <a class="btn btn-primary" href="{{ url_for('descargar_excel') }}">{{ icon('sheet', 16) }} Excel completo</a>
+  </div>
+</section>
+
+<section class="report-kpis">
+  <div class="report-kpi"><span>Total estudiantes</span><strong>{{ kpis.total|miles }}</strong><small>{{ kpis.activos }} activos</small></div>
+  <div class="report-kpi"><span>Edad promedio</span><strong>{{ kpis.edad_promedio }}</strong><small>{{ kpis.edad_min }}–{{ kpis.edad_max }} años</small></div>
+  <div class="report-kpi"><span>Cobertura territorial</span><strong>{{ (100 * (kpis.total - kpis.sin_canton) / (kpis.total or 1))|round(0)|int }}%</strong><small>{{ kpis.sin_canton }} sin cantón</small></div>
+  <div class="report-kpi"><span>Territorio</span><strong>{{ kpis.provincias }} · {{ kpis.cantones }}</strong><small>provincias · cantones</small></div>
+</section>
+
+<section class="report-grid">
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Estudiantes por provincia</h2><p>Volumen, participación y edad promedio.</p></div>
+      <span class="badge badge-neutral">{{ por_provincia|length }}</span>
+    </div>
+    <div class="card-body">
+      {% for p in por_provincia %}
+      <div class="bar-row">
+        <span class="bar-label" title="{{ p.nombre_prov }}">{{ p.nombre_prov|title }}</span>
+        <span class="bar-track"><span class="bar-fill" style="width: {{ (100 * (p.total or 0) / (max_prov or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ p.total }}</span>
+        <span class="bar-pct">{{ (100 * (p.total or 0) / total)|round(0)|int }}%</span>
+      </div>
+      <div class="flex-between small faint" style="padding:0 0 8px 126px">
+        <span>Edad promedio: {{ p.edad_prom or '—' }} años</span>
+        <span>{{ p.activos or 0 }} activos</span>
+      </div>
+      {% else %}
+      <div class="empty"><p>Sin datos.</p></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Estudiantes por cantón</h2><p>Concentración dentro de cada provincia.</p></div>
+      <span class="badge badge-neutral">{{ por_canton|length }}</span>
+    </div>
+    <div class="card-body">
+      {% for c in por_canton %}
+      <div class="bar-row">
+        <span class="bar-label" title="{{ c.nombre_can }}">{{ c.nombre_can|title }}</span>
+        <span class="bar-track"><span class="bar-fill teal" style="width: {{ (100 * (c.total or 0) / (max_can or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ c.total }}</span>
+        <span class="bar-pct">{{ (100 * (c.total or 0) / total)|round(0)|int }}%</span>
+      </div>
+      <div class="small faint" style="padding:0 0 8px 126px">{{ c.nombre_prov|title }} · edad promedio {{ c.edad_prom or '—' }}</div>
+      {% else %}
+      <div class="empty"><p>Sin datos.</p></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Por año de nacimiento</h2><p>Composición generacional de la nómina.</p></div>
+    </div>
+    <div class="card-body">
+      {% set max_anio = (por_anio|map(attribute='total')|max) if por_anio else 1 %}
+      {% for a in por_anio %}
+      <div class="bar-row">
+        <span class="bar-label">{{ a.anio }}</span>
+        <span class="bar-track"><span class="bar-fill amber" style="width: {{ (100 * a.total / (max_anio or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ a.total }}</span>
+        <span class="bar-pct">{{ (100 * a.total / total)|round(0)|int }}%</span>
+      </div>
+      {% else %}
+      <div class="empty"><p>Sin fechas registradas.</p></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Por rango de edad</h2><p>Grupos etarios definidos por el sistema.</p></div>
+    </div>
+    <div class="card-body">
+      {% set max_rango = (rangos.values()|max) if rangos else 1 %}
+      {% for rango, valor in rangos.items() %}
+      <div class="bar-row">
+        <span class="bar-label">{{ rango }} años</span>
+        <span class="bar-track"><span class="bar-fill" style="width: {{ (100 * valor / (max_rango or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ valor }}</span>
+        <span class="bar-pct">{{ (100 * valor / total)|round(0)|int }}%</span>
+      </div>
+      {% endfor %}
+
+      <div class="flex gap-8 mt-16" style="flex-wrap:wrap">
+        {% for e in por_estado %}
+        <span class="badge badge-{{ (e.estado or 'neutral')|lower }}">{{ e.estado|title }}: {{ e.total }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Nacimientos por mes</h2><p>Estacionalidad de las fechas de nacimiento.</p></div>
+    </div>
+    <div class="card-body">
+      {% set max_mes = (por_mes|map(attribute='total')|max) if por_mes else 1 %}
+      {% set meses_dict = {} %}
+      {% for m in por_mes %}{% set _ = meses_dict.update({m.mes: m.total}) %}{% endfor %}
+      {% for i in range(1, 13) %}
+      {% set valor = meses_dict.get(i, 0) %}
+      <div class="bar-row">
+        <span class="bar-label">{{ meses[i-1] }}</span>
+        <span class="bar-track"><span class="bar-fill" style="width: {{ (100 * valor / (max_mes or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ valor }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div><h2>Distribución por edad exacta</h2><p>Conteo de estudiantes por año cumplido.</p></div>
+      <span class="badge badge-neutral">{{ por_edad|length }} edades</span>
+    </div>
+    <div class="card-body">
+      {% set max_edad = (por_edad|map(attribute='total')|max) if por_edad else 1 %}
+      {% for e in por_edad %}
+      <div class="bar-row">
+        <span class="bar-label">{{ e.edad }} años</span>
+        <span class="bar-track"><span class="bar-fill teal" style="width: {{ (100 * e.total / (max_edad or 1))|round(1) }}%"></span></span>
+        <span class="bar-value">{{ e.total }}</span>
+        <span class="bar-pct">{{ (100 * e.total / total)|round(0)|int }}%</span>
+      </div>
+      {% else %}
+      <div class="empty"><p>Sin datos.</p></div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card span-12">
+    <div class="card-head">
+      <div><h2>Resumen ejecutivo</h2><p>Hallazgos para la toma de decisiones.</p></div>
+      <span class="badge badge-egresado">BI</span>
+    </div>
+    <div class="card-body">
+      <div class="insights" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        {% if por_provincia %}
+        <div class="insight">
+          <span class="insight-icon">{{ icon('map', 16) }}</span>
+          <div><strong>Provincia líder</strong>
+          <p>{{ por_provincia[0].nombre_prov|title }} concentra {{ (100 * (por_provincia[0].total or 0) / total)|round(0)|int }}% de la nómina ({{ por_provincia[0].total }} estudiantes).</p></div>
+        </div>
+        {% endif %}
+        {% if por_canton %}
+        <div class="insight">
+          <span class="insight-icon">{{ icon('star', 16) }}</span>
+          <div><strong>Cantón líder</strong>
+          <p>{{ por_canton[0].nombre_can|title }} ({{ por_canton[0].nombre_prov|title }}) reúne {{ por_canton[0].total }} estudiantes.</p></div>
+        </div>
+        {% endif %}
+        <div class="insight">
+          <span class="insight-icon">{{ icon('calendar', 16) }}</span>
+          <div><strong>Perfil etario</strong>
+          <p>Edad promedio {{ kpis.edad_promedio }} años; el rango más poblado es
+            {% set top_rango = rangos|dictsort(by='value')|last %}{{ top_rango[0] }} años con {{ top_rango[1] }} estudiantes.</p></div>
+        </div>
+        <div class="insight">
+          <span class="insight-icon">{{ icon('shield', 16) }}</span>
+          <div><strong>Calidad del dato</strong>
+          <p>{{ kpis.total - kpis.sin_canton }} de {{ kpis.total }} estudiantes tienen cantón asignado
+            ({{ (100 * (kpis.total - kpis.sin_canton) / (kpis.total or 1))|round(0)|int }}%).</p></div>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+{% endblock %}

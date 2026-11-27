@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Ubicaciones{% endblock %}
+{% block crumb %}Ubicaciones{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <span class="eyebrow">Operación</span>
+    <h1>Ubicaciones</h1>
+    <p class="page-sub">Catálogo de provincias y cantones. Se usa para segmentar la nómina en todo el sistema.</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-ghost" href="{{ url_for('descargar_csv', tipo='cantones') }}">{{ icon('download', 16) }} Catálogo CSV</a>
+  </div>
+</section>
+
+<div class="stat-chips">
+  <span class="chip"><span class="dot"></span> <strong>{{ provincias|length }}</strong> provincias</span>
+  <span class="chip"><span class="dot" style="background:var(--teal)"></span> <strong>{{ cantones|length }}</strong> cantones</span>
+  <span class="chip"><span class="dot" style="background:var(--amber)"></span> <strong>{{ nav_counts.estudiantes }}</strong> estudiantes ubicados</span>
+</div>
+
+<section class="loc-grid">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h2>Provincias</h2>
+        <p>Agrupan los cantones de la nómina.</p>
+      </div>
+      <span class="badge badge-neutral">{{ provincias|length }}</span>
+    </div>
+    <div class="card-body">
+      <form class="inline-form" id="provForm">
+        <input class="input" name="nombre_prov" placeholder="Nueva provincia" maxlength="150" autocomplete="off" required>
+        <button class="btn btn-primary" type="submit" title="Agregar provincia">{{ icon('plus', 16) }}</button>
+      </form>
+
+      <div class="loc-list mt-12" id="provList">
+        {% for p in provincias %}
+        <div class="loc-row" data-prov-id="{{ p.id_prov }}">
+          <span class="loc-badge">{{ p.nombre_prov[:2] }}</span>
+          <div class="loc-main">
+            <strong>{{ p.nombre_prov|title }}</strong>
+            <span>{{ p.cantones }} cantón(es) · {{ p.estudiantes }} estudiantes</span>
+          </div>
+          <div class="loc-actions">
+            <button class="icon-btn icon-btn-sm" data-edit-prov="{{ p.id_prov }}" data-nombre="{{ p.nombre_prov }}" title="Editar" aria-label="Editar">{{ icon('edit', 15) }}</button>
+            <button class="icon-btn icon-btn-sm is-danger" data-del-prov="{{ p.id_prov }}" data-nombre="{{ p.nombre_prov }}" title="Eliminar" aria-label="Eliminar">{{ icon('trash', 15) }}</button>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty"><p>Sin provincias registradas.</p></div>
+        {% endfor %}
+      </div>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h2>Cantones</h2>
+        <p>Asignación directa de cada estudiante.</p>
+      </div>
+      <select class="select" id="canFilterProv" style="width:auto;min-width:150px">
+        <option value="">Todas las provincias</option>
+        {% for p in provincias %}
+        <option value="{{ p.id_prov }}">{{ p.nombre_prov|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="card-body">
+      <form class="inline-form" id="canForm">
+        <input class="input" name="nombre_can" placeholder="Nuevo cantón" maxlength="150" autocomplete="off" required>
+        <select class="select" name="id_prov" required style="max-width:190px">
+          <option value="">Provincia…</option>
+          {% for p in provincias %}
+          <option value="{{ p.id_prov }}">{{ p.nombre_prov|title }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-primary" type="submit" title="Agregar cantón">{{ icon('plus', 16) }}</button>
+      </form>
+
+      <div class="table-wrap mt-12" style="max-height:520px">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Cantón</th>
+              <th>Provincia</th>
+              <th class="center">Estudiantes</th>
+              <th class="num">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="canTable">
+            {% for c in cantones %}
+            <tr data-can-id="{{ c.id_can }}" data-prov="{{ c.id_prov }}">
+              <td><strong>{{ c.nombre_can|title }}</strong></td>
+              <td class="muted">{{ c.nombre_prov|title }}</td>
+              <td class="center">{{ c.estudiantes }}</td>
+              <td>
+                <div class="row-actions">
+                  <button class="icon-btn icon-btn-sm" data-edit-can="{{ c.id_can }}" data-nombre="{{ c.nombre_can }}" data-prov="{{ c.id_prov }}" title="Editar" aria-label="Editar">{{ icon('edit', 15) }}</button>
+                  <button class="icon-btn icon-btn-sm is-danger" data-del-can="{{ c.id_can }}" data-nombre="{{ c.nombre_can }}" title="Eliminar" aria-label="Eliminar">{{ icon('trash', 15) }}</button>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4"><div class="empty"><p>Sin cantones registrados.</p></div></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </article>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.__PROVINCIAS__ = {{ provincias|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/ubicaciones.js') }}"></script>
+{% endblock %}
